@@ -126,12 +126,8 @@ export default function GuestSessionPage({
       newGuestId
     );
 
-    await setDoc(participantRef, {
-      role: "guest",
-      active: true,
-      updatedAt: serverTimestamp(),
-    });
-
+    // watchPosition must be called synchronously within the user gesture handler.
+    // Calling it after await causes Safari to silently deny the permission prompt.
     if ("geolocation" in navigator) {
       watchIdRef.current = navigator.geolocation.watchPosition(
         (pos) => {
@@ -145,6 +141,12 @@ export default function GuestSessionPage({
         { enableHighAccuracy: true, maximumAge: 3000 }
       );
     }
+
+    await setDoc(participantRef, {
+      role: "guest",
+      active: true,
+      updatedAt: serverTimestamp(),
+    });
   };
 
   const handleStopSharing = async () => {

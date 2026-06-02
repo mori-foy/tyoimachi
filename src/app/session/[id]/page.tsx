@@ -34,6 +34,7 @@ export default function GuestSessionPage({
   const [guestId, setGuestId] = useState<string | null>(null);
   const [nickname, setNickname] = useState("");
   const [nicknameError, setNicknameError] = useState("");
+  const [geoError, setGeoError] = useState("");
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [loadingSession, setLoadingSession] = useState(true);
   const watchIdRef = useRef<number | null>(null);
@@ -140,15 +141,30 @@ export default function GuestSessionPage({
     if ("geolocation" in navigator) {
       watchIdRef.current = navigator.geolocation.watchPosition(
         (pos) => {
-          updateDoc(participantRef, {
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            updatedAt: serverTimestamp(),
-          }).catch(console.error);
+          // setDoc with merge instead of updateDoc to avoid race condition:
+          // the watchPosition callback can fire before the initial setDoc completes.
+          setDoc(
+            participantRef,
+            {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          ).catch(console.error);
         },
-        console.error,
+        (err) => {
+          console.error("位置情報エラー:", err.code, err.message);
+          setGeoError(
+            err.code === 1
+              ? "位置情報の許可がされていません。ブラウザの設定を確認してください。"
+              : "位置情報の取得に失敗しました。"
+          );
+        },
         { enableHighAccuracy: true, maximumAge: 3000 }
       );
+    } else {
+      setGeoError("このブラウザは位置情報をサポートしていません。");
     }
 
     // Fire-and-forget: no await needed here
@@ -319,6 +335,9 @@ export default function GuestSessionPage({
       </div>
 
       <div className="bg-white border-t border-gray-100 px-4 py-3 shrink-0">
+        {geoError && (
+          <p className="text-xs text-red-500 mb-2 bg-red-50 rounded-lg px-3 py-2">{geoError}</p>
+        )}
         <p className="text-xs text-gray-400 mb-2">{myNickname} として参加中</p>
         <div className="flex gap-2 overflow-x-auto">
           {participants.filter((p) => p.active).map((p) => (

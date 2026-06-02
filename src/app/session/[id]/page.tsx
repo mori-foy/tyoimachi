@@ -103,7 +103,9 @@ export default function GuestSessionPage({
     }
   };
 
-  const handleConsent = async () => {
+  // Non-async so the entire function runs synchronously inside the button click handler.
+  // Safari requires watchPosition to be called in the same synchronous call stack as the user gesture.
+  const handleConsent = () => {
     if (!session) return;
 
     const trimmed = nickname.trim();
@@ -134,8 +136,7 @@ export default function GuestSessionPage({
       newGuestId
     );
 
-    // watchPosition must be called synchronously within the user gesture handler.
-    // Calling it after await causes Safari to silently deny the permission prompt.
+    // Called synchronously within user gesture — Safari will show the permission prompt.
     if ("geolocation" in navigator) {
       watchIdRef.current = navigator.geolocation.watchPosition(
         (pos) => {
@@ -150,12 +151,13 @@ export default function GuestSessionPage({
       );
     }
 
-    await setDoc(participantRef, {
+    // Fire-and-forget: no await needed here
+    setDoc(participantRef, {
       role: "guest",
       nickname: trimmed,
       active: true,
       updatedAt: serverTimestamp(),
-    });
+    }).catch(console.error);
   };
 
   const handleStopSharing = async () => {

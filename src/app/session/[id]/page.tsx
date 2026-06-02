@@ -32,6 +32,8 @@ export default function GuestSessionPage({
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [phase, setPhase] = useState<GuestPhase>("consent");
   const [guestId, setGuestId] = useState<string | null>(null);
+  const [nickname, setNickname] = useState("");
+  const [nicknameError, setNicknameError] = useState("");
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [loadingSession, setLoadingSession] = useState(true);
   const watchIdRef = useRef<number | null>(null);
@@ -82,6 +84,7 @@ export default function GuestSessionPage({
         return {
           id: d.id,
           role: data.role,
+          nickname: data.nickname ?? undefined,
           lat: data.lat ?? null,
           lng: data.lng ?? null,
           active: data.active ?? false,
@@ -103,12 +106,17 @@ export default function GuestSessionPage({
   const handleConsent = async () => {
     if (!session) return;
 
+    const trimmed = nickname.trim();
+    if (!trimmed) {
+      setNicknameError("ニックネームを入力してください");
+      return;
+    }
+
     // Check guest limit
     const activeGuests = participants.filter(
       (p) => p.role === "guest" && p.active
     ).length;
-    const limit =
-      session.plan === "paid" ? 99 : FREE_PLAN_GUEST_LIMIT;
+    const limit = session.plan === "paid" ? 99 : FREE_PLAN_GUEST_LIMIT;
     if (activeGuests >= limit && session.plan === "free") {
       setShowUpgrade(true);
       return;
@@ -144,6 +152,7 @@ export default function GuestSessionPage({
 
     await setDoc(participantRef, {
       role: "guest",
+      nickname: trimmed,
       active: true,
       updatedAt: serverTimestamp(),
     });
@@ -212,10 +221,31 @@ export default function GuestSessionPage({
         <div className="max-w-sm w-full text-center">
           <div className="text-6xl mb-4">📍</div>
           <h1 className="text-2xl font-bold text-gray-800 mb-2">ちょいまち</h1>
-          <p className="text-gray-500 mb-8">
+          <p className="text-gray-500 mb-6">
             待ち合わせセッションへの招待です。<br />
             承諾すると位置情報の共有が始まります。
           </p>
+
+          {/* Nickname input */}
+          <div className="mb-4 text-left">
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              ニックネーム
+            </label>
+            <input
+              type="text"
+              value={nickname}
+              onChange={(e) => {
+                setNickname(e.target.value);
+                setNicknameError("");
+              }}
+              placeholder="例: たろう"
+              maxLength={20}
+              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-300"
+            />
+            {nicknameError && (
+              <p className="text-red-500 text-xs mt-1">{nicknameError}</p>
+            )}
+          </div>
 
           <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 mb-6 text-left space-y-2">
             <p className="text-sm text-blue-700 font-medium">📌 確認事項</p>
@@ -259,6 +289,7 @@ export default function GuestSessionPage({
 
   // sharing phase
   const hostParticipant = participants.find((p) => p.role === "host");
+  const myNickname = participants.find((p) => p.id === guestId)?.nickname ?? nickname;
 
   return (
     <div className="flex flex-col h-screen">
@@ -286,6 +317,7 @@ export default function GuestSessionPage({
       </div>
 
       <div className="bg-white border-t border-gray-100 px-4 py-3 shrink-0">
+        <p className="text-xs text-gray-400 mb-2">{myNickname} として参加中</p>
         <div className="flex gap-2 overflow-x-auto">
           {participants.filter((p) => p.active).map((p) => (
             <div
@@ -304,9 +336,8 @@ export default function GuestSessionPage({
               <span className="text-xs text-gray-600">
                 {p.role === "host"
                   ? "ホスト"
-                  : p.id === guestId
-                  ? "あなた"
-                  : "ゲスト"}
+                  : p.nickname ?? (p.id === guestId ? "あなた" : "ゲスト")}
+                {p.id === guestId && "（あなた）"}
               </span>
             </div>
           ))}

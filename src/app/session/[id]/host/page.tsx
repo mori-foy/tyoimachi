@@ -134,6 +134,7 @@ export default function HostSessionPage({
         return {
           id: d.id,
           role: data.role,
+          nickname: data.nickname ?? undefined,
           lat: data.lat ?? null,
           lng: data.lng ?? null,
           active: data.active ?? false,
@@ -272,7 +273,7 @@ export default function HostSessionPage({
                   }`}
                 />
                 <span className="text-xs text-gray-600">
-                  {p.role === "host" ? "あなた" : "ゲスト"}
+                  {p.role === "host" ? "あなた" : (p.nickname ?? "ゲスト")}
                 </span>
               </div>
             ))}

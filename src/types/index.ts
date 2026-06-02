@@ -13,6 +13,7 @@ export interface Session {
 export interface Participant {
   id: string;
   role: Role;
+  nickname?: string;
   lat: number | null;
   lng: number | null;
   active: boolean;
